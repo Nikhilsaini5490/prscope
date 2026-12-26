@@ -12,3 +12,9 @@ for(const pkg of [...packages].sort()){
   if(file)licenses+=pkg.slice(13)+'\n'+fs.readFileSync(file,'utf8')+'\n\n';
 }
 fs.writeFileSync('dist/licenses.txt',licenses);
+// Give each deployed bundle its own cache key.
+const revision=process.env.GITHUB_SHA;
+if(/^[a-f0-9]{40}$/.test(revision||'')){
+  const page='dist/index.html';
+  fs.writeFileSync(page,fs.readFileSync(page,'utf8').replace('src="app.js"','src="app.js?v='+revision+'"'));
+}
