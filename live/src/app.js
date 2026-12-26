@@ -157,7 +157,7 @@ function show(idx){
   $('choice').textContent='Reviews';
   $('origin').textContent=live?'Browser evaluation · Verify with your project tests':imported?'Imported report · Results as supplied':'Recorded Java run · Comparison rules';
   document.title='PRScope · '+r.title;
-  const engine=r.engine==='rules'?'Comparison rules':r.engine==='ollama'?'Local Qwen':'Analysis only';
+  const engine=r.engine==='rules'?'Comparison rules':r.engine==='ollama'?'Qwen · Ollama':r.engine==='vllm'?'Qwen · vLLM':'Analysis only';
   const timing=Number(r.ms)>=1000?(r.ms/1000).toFixed(2)+' s':Number(r.ms)+' ms';
   const results=r.runs.map((run,i)=>{
     const ok=run.checks.filter(c=>c.passed).length,total=run.checks.length,passed=ok===total&&total!==0;

@@ -14,7 +14,7 @@ public final class Main {
         java Build.java sample
         java Build.java export
         java Build.java review --repo PATH --base REF [--head HEAD] [--scope MODULE]
-                               [--test] [--repair rules|ollama] [--serve] [--gate]
+                               [--test] [--repair rules|ollama|vllm] [--serve] [--gate]
         java Build.java test
         With a built JAR use java -jar build/prscope.jar instead of java Build.java.
         """;
@@ -58,7 +58,7 @@ public final class Main {
             var head=Snapshot.read(repo,o.getOrDefault("--head","HEAD"),scope);
             if(base.files().isEmpty() && head.files().isEmpty()) throw new IllegalArgumentException("No Java sources found. Check --scope and src/main/java.");
             String mode=o.getOrDefault("--repair","none");
-            if(!Set.of("none","rules","ollama").contains(mode)) throw new IllegalArgumentException("Use rules or ollama");
+            if(!Set.of("none","rules","ollama","vllm").contains(mode)) throw new IllegalArgumentException("Use rules, ollama or vllm");
             boolean test=o.containsKey("--test")||!mode.equals("none");
             for (String f:List.of("candidate.patch","summary.md","review.json","prscope.prom"))
                 Files.deleteIfExists(out.resolve(f));
@@ -105,7 +105,7 @@ public final class Main {
         for(var f:r.findings()) md.append("\nComparison changed at line "+f.line()+". "+f.advice()+"\n");
         for(var run:r.runs()) md.append("\n**"+run.label()+"** "+(run.ok()?"passed":"failed")+" in "+run.ms()+" ms.\n");
         if(!r.warnings().isEmpty()) md.append("\nSee report for "+r.warnings().size()+" warnings.\n");
-        if(!r.patch().isEmpty()) md.append("\nA candidate patch is attached to the run. The original head still fails.\n");
+        if(!r.patch().isEmpty()) md.append("\nThe verified candidate is in `reports/candidate.patch`. The original head still fails.\n");
         return md.toString();
     }
     static void serve(String json,String metrics,int port,boolean open) throws Exception {

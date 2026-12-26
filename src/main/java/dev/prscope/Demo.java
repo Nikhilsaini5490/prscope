@@ -51,6 +51,7 @@ final class Demo {
         if (Files.exists(dir)) throw new IOException("build/sample-repo already exists. Reuse it or rename it before generating another.");
         Files.createDirectories(dir);
         Snapshot.git(dir,"init","-q","-b","main");
+        Snapshot.git(dir,"config","--local","core.autocrlf","false");
         var original=base();
         for(var revision:List.of(original,scenario(original,42))) {
             if(revision!=original) Snapshot.git(dir,"checkout","-q","-b",revision.revision());

@@ -22,6 +22,12 @@ Paste your own pair of Java files or choose **Import GitHub PR** to load a modif
 
 The browser evaluates a small subset of Java in a worker. It never runs arbitrary JVM bytecode. For multi-file validation and real tests, use the engine below.
 
+## Run the Java engine online
+
+Open [Review a public Java PR](https://github.com/Nikhilsaini5490/prscope/actions/workflows/public-review.yml) and choose **Run workflow** with a public pull request URL. This requires write access to the PRScope repository or your own fork. Try [TypeTools #88](https://github.com/jhalterman/typetools/pull/88). Leave the module blank for a project with src/main/java at its root. For a multi-module project, enter a path such as `backend`.
+
+The job fetches the merge base and head into a bare Git repository and uses javac to trace callers. It never runs the target’s build or tests. The run and its outputs are public. Read the job summary, or download **public-java-review**, extract it and open `review.json` in the live reviewer. Use the Docker workflow below for supported test suites.
+
 ## Run on a laptop
 
 Install [JDK 21](https://adoptium.net/temurin/releases/?version=21) and [Git](https://git-scm.com/downloads). In PowerShell, macOS or Linux, run the following commands.
@@ -95,13 +101,30 @@ java Build.java review --repo build/sample-repo --scope examples/shop --base mai
 
 The optional local model receives the first changed method still present, related method names and limited failure text. It may fail to return a usable change. PRScope limits retries and tests every accepted candidate in Docker. The bundled demo uses rules. There are no custom-trained weights in this repository.
 
+### Optional vLLM server for a larger machine
+
+For a machine with sufficient GPU memory and [vLLM](https://docs.vllm.ai/) installed, start the [Qwen 7B Instruct model](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct). Keep the server on loopback. The smaller Ollama option is the starting point for a laptop.
+
+```sh
+vllm serve Qwen/Qwen2.5-Coder-7B-Instruct --host 127.0.0.1 --port 8000 --max-model-len 4096
+```
+
+In another terminal, with Docker running and the sample repository created, use the following command.
+
+```sh
+java Build.java review --repo build/sample-repo --scope examples/shop --base main --head HEAD --repair vllm --serve --open
+```
+
+The two inference adapters use local HTTP. CI tests their request format, response parsing and token accounting with mock servers. The reproducible Docker demonstration uses comparison rules. Model quality and custom training remain separate experiments.
+
 ### Command reference
 
 | Option | Effect |
 | --- | --- |
 | --test | Run the base and head tests in Docker without generating edits |
 | --repair rules | Try comparison mutations, up to three candidates |
-| --repair ollama | Request up to three single-line edits locally |
+| --repair ollama | Request up to three single-line edits from Qwen 1.5B on port 11434 |
+| --repair vllm | Request up to three single-line edits from Qwen 7B on port 8000 |
 | --serve --open | Start the read-only report viewer on loopback and try to open a browser |
 | --port 9091 | Choose a different dashboard port |
 | --gate | For a non-serving CI invocation, return 2 unless the unchanged head passes |

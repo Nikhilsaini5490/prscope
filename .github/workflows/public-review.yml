@@ -1,0 +1,66 @@
+name: Review a public Java PR
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Public GitHub pull request URL
+        required: true
+        default: https://github.com/jhalterman/typetools/pull/88
+        type: string
+      module:
+        description: Optional path to the module containing src/main/java
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths: ['.github/workflows/public-review.yml']
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: java Build.java build
+      - name: Resolve the merge base and head on GitHub
+        env:
+          URL: ${{ inputs.url || 'https://github.com/jhalterman/typetools/pull/88' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$URL" =~ ^https://github\.com/([a-zA-Z0-9-]+)/([a-zA-Z0-9_-][a-zA-Z0-9_.-]*)/pull/([1-9][0-9]*)/?$ ]]; then
+            echo "Use https://github.com/owner/repo/pull/123"
+            exit 1
+          fi
+          repo="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+          number="${BASH_REMATCH[3]}"
+          info=$(gh api "repos/$repo/pulls/$number")
+          jq -e '.base.repo.private == false' <<< "$info" > /dev/null
+          base=$(jq -r .base.sha <<< "$info")
+          head=$(jq -r .head.sha <<< "$info")
+          merge=$(gh api "repos/$repo/compare/$base...$head?per_page=1" --jq .merge_base_commit.sha)
+          [[ "$merge" =~ ^[0-9a-f]{40}$ && "$head" =~ ^[0-9a-f]{40}$ ]]
+          printf 'REPO=%s\nBASE=%s\nHEAD_SHA=%s\n' "$repo" "$merge" "$head" >> "$GITHUB_ENV"
+          echo "Reviewing [$repo #$number]($URL)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Analyze committed source without checking out or executing the target
+        env:
+          MODULE: ${{ inputs.module }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          git init --bare -q "$RUNNER_TEMP/target.git"
+          git -C "$RUNNER_TEMP/target.git" fetch --no-tags --depth=1 "https://github.com/$REPO.git" "$BASE" "$HEAD_SHA"
+          java -Xmx768m -jar build/prscope.jar review --repo "$RUNNER_TEMP/target.git" --scope "$MODULE" --base "$BASE" --head "$HEAD_SHA"
+          cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: public-java-review
+          path: reports/
+          retention-days: 5

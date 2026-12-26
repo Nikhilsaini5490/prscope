@@ -26,3 +26,38 @@ jobs:
           test -s reports/candidate.patch
           git -C build/sample-repo apply --check "$PWD/reports/candidate.patch"
           cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the verified patch and the Docker report
+        uses: actions/upload-artifact@v6
+        with:
+          name: prscope-docker-example
+          path: reports/
+          if-no-files-found: error
+          retention-days: 5
+  windows:
+    name: Windows desktop
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run the Java tests with Git for Windows
+        run: java Build.java test
+      - name: Build the desktop JAR and export the offline demo
+        run: java Build.java export
+      - name: Check all three scenarios in the generated report
+        shell: pwsh
+        run: |
+          $data = Get-Content -Raw -Encoding utf8 build/site/reviews.json | ConvertFrom-Json
+          if (($data.reviews.status -join ',') -ne 'repaired,passed,failed') {
+            throw "Unexpected example outcomes"
+          }
+          if (-not (Test-Path build/Open-Demo.html)) { throw "Missing offline dashboard" }
+      - name: Create a two-commit repository
+        run: java -jar build/prscope.jar sample
+      - name: Review Git commits on Windows
+        run: java -jar build/prscope.jar review --repo build/sample-repo --scope examples/shop --base main --head HEAD

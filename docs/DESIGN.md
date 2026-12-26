@@ -27,7 +27,7 @@ The graph is a static approximation. A change to a constant alone, overrides sel
 1. Verify that test sources are identical and compiler attribution is usable.
 2. Run the base checks. If the base fails, stop and report a blocked review.
 3. Run the same checks on the proposed revision. If they pass, leave it alone.
-4. Start each candidate from the untouched head, restrict the edit to a changed production method and re-run the suite. Rules enumerate alternate comparison operators. Ollama uses failure feedback and related method names.
+4. Start each candidate from the untouched head, restrict the edit to a changed production method and re-run the suite. Rules enumerate alternate comparison operators. Ollama and vLLM use failure feedback and related method names.
 5. Only emit a patch for a passing candidate. Keep the original CI gate red until the developer commits the fix and the tests pass on that revision.
 
 The demo changes a threshold and an operator. The first trial changes the negative subtotal guard, so two tests still fail. The second changes the threshold comparison, keeping the new amount. A test suite can miss bugs or reward an incorrect edit. A passing patch remains a proposal.

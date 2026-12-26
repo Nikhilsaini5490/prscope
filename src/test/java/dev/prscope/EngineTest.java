@@ -65,11 +65,29 @@ public final class EngineTest {
                 ex.getResponseBody().write(reply);
             }
         });
+        mock.createContext("/v1/chat/completions", ex -> {
+            try(ex) {
+                String request=new String(ex.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+                if(!request.contains(Repairs.VLLM_MODEL) || !request.contains("\"messages\"")
+                   || !request.contains("Shipping#fee") || !request.contains("InvoiceTest")) {
+                    ex.sendResponseHeaders(400,-1); return;
+                }
+                var message=Map.of("role","assistant","content","8|return subtotal >= FREE_FROM ? 0 : 49;");
+                byte[] reply=Json.encode(Map.of("choices",List.of(Map.of("message",message)),
+                    "usage",Map.of("total_tokens",73))).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                ex.sendResponseHeaders(200,reply.length);
+                ex.getResponseBody().write(reply);
+            }
+        });
         mock.start();
         try {
             provider.endpoint=java.net.URI.create("http://127.0.0.1:"+mock.getAddress().getPort()+"/api/generate");
             var httpEdit=provider.next(fixed.runs().get(1).errors());
             check(candidate.equals(httpEdit) && provider.tokens==58,"sends method and error context to a mock Ollama endpoint and counts tokens");
+            var chat=new Repairs("vllm",head.files(),b,compare(a,b));
+            chat.endpoint=java.net.URI.create("http://127.0.0.1:"+mock.getAddress().getPort()+chat.endpoint.getPath());
+            check(candidate.equals(chat.next(fixed.runs().get(1).errors())) && chat.tokens==73,
+                "sends the Qwen 7B request to a mock vLLM server and reads the repair and usage");
         } finally {mock.stop(0);}
         check(Main.metrics(fixed).contains("prscope_verified_patch 1") && Main.metrics(failed).contains("prscope_verified_patch 0"),"reports repair outcomes in Prometheus format");
         var cmd=Suite.Docker.command(Path.of("."),"test",List.of("shop.FeeTest"));
@@ -84,6 +102,7 @@ public final class EngineTest {
         Path dir=Files.createTempDirectory("prscope-git");
         try {
             git(dir,"init","-q","-b","main");
+            git(dir,"config","--local","core.autocrlf","false");
             for(var snap:List.of(base,head)) {
                 Suite.write(dir,snap.files());
                 git(dir,"add","examples");
@@ -97,7 +116,16 @@ public final class EngineTest {
             git(dir,"apply","--check","candidate.patch");
             git(dir,"apply","candidate.patch");
             check(Files.readString(dir.resolve(Demo.SHIPPING)).equals(Repairs.apply(head.files(),fixed.attempts().getLast()).get(Demo.SHIPPING)),"git apply reproduces the tested code");
-        } finally {Processes.remove(dir);}
+        } finally {
+            // Git for Windows can mark object files read-only. Only touch the test fixture.
+            if (java.io.File.separatorChar=='\\') {
+                try (var files=Files.walk(dir)) {
+                    for (var path:files.filter(p->Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)).toList())
+                        Files.setAttribute(path,"dos:readonly",false,LinkOption.NOFOLLOW_LINKS);
+                }
+            }
+            Processes.remove(dir);
+        }
     }
     static void localCompare() throws Exception {
         String sample="public class Pricing { int price(int x){return x>=7?5:6;} int total(){return price(7);} }";

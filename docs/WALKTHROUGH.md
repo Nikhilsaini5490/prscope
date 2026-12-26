@@ -23,4 +23,4 @@ Use **Reviews** in the web app to open the recorded shipping example, or run `ja
 
 **How can a passing patch still be wrong?** The tests may miss another input. A patch could also hardcode one answer. Independent regression checks and code review reduce that risk.
 
-**What is actually AI here?** The optional Ollama adapter asks a pretrained Qwen coding model for a one-line edit. The public examples use compiler-derived comparison edits. No SFT or DPO training is included.
+**What is actually AI here?** The optional Ollama and vLLM adapters ask a pretrained Qwen coding model for a one-line edit. The public examples use compiler-derived comparison edits. No SFT or DPO training is included.

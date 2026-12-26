@@ -164,7 +164,7 @@ function show(idx){
   const demo=!imported&&r.runner==='Bundled JVM',labEnabled=demo&&r.key==='#42'&&data.probe?.length===3;
   $('choice').textContent=imported==='compare'?"Source review":imported?"Imported review":demo?"Example reviews":"Git review";
   $('origin').textContent=imported==='compare'?"Local JDK · Static analysis":imported?"Local file · Data displayed as supplied":demo?"Recorded Java runs · Comparison rules":"Local Git · "+r.runner;
-  const engine=r.engine==='rules'?'Comparison rules':r.engine==='ollama'?'Local Qwen':'Analysis only';
+  const engine=r.engine==='rules'?'Comparison rules':r.engine==='ollama'?'Qwen · Ollama':r.engine==='vllm'?'Qwen · vLLM':'Analysis only';
   const timing=Number(r.ms)>=1000?(r.ms/1000).toFixed(2)+' s':Number(r.ms)+' ms';
   const results=r.runs.map((run,i)=>{
     const ok=run.checks.filter(c=>c.passed).length,total=run.checks.length,passed=ok===total&&total!==0;

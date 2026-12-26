@@ -4,7 +4,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
-/** Serialization of the small, fixed report schema plus flat Ollama response fields. */
+/** Serialization of the small, fixed report schema plus non-streaming inference response fields. */
 final class Json {
     static String encode(Object x) {
         if(x==null) return "null";
@@ -34,9 +34,10 @@ final class Json {
         }
         throw new IllegalArgumentException("Unknown report field");
     }
-    static String response(String json) {
-        var match=Pattern.compile("\"response\"\\s*:\\s*\"").matcher(json);
-        if(!match.find()) throw new IllegalArgumentException("No response from Ollama.");
+    static String response(String json) {return stringField(json,"response");}
+    static String stringField(String json, String key) {
+        var match=Pattern.compile("\""+Pattern.quote(key)+"\"\\s*:\\s*\"").matcher(json);
+        if(!match.find()) throw new IllegalArgumentException("Missing inference field "+key);
         var text=new StringBuilder();
         for(int i=match.end();i<json.length();i++) {
             char c=json.charAt(i);

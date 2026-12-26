@@ -4,7 +4,7 @@
 
 ## Automated checks
 
-- **Verify PRScope** runs the Java checks, creates two Git commits in a temporary example repo, runs the offline Docker repair loop and checks the patch with Git.
+- **Verify PRScope** runs the Java checks, creates two Git commits in a temporary example repo, runs the offline Docker repair loop and checks the patch with Git. Download **prscope-docker-example** from the run to inspect the JSON report and patch. A second job checks Java, the offline export and Git on Windows.
 - **PRScope review** runs when a pull request opens or changes. It compares committed Java sources against the merge base. A change under `examples/shop/src` also triggers an isolated test and repair run.
 - **Publish PRScope** tests the web and JVM engines and builds the desktop ZIP before publishing the website on pushes to main. To deploy a fork, select **Settings → Pages → GitHub Actions** and update the public links for your fork.
 
