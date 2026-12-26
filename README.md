@@ -7,7 +7,18 @@
 [![Java and Docker](https://github.com/Nikhilsaini5490/prscope/actions/workflows/java.yml/badge.svg)](https://github.com/Nikhilsaini5490/prscope/actions/workflows/java.yml)
 [![Publish](https://github.com/Nikhilsaini5490/prscope/actions/workflows/pages.yml/badge.svg)](https://github.com/Nikhilsaini5490/prscope/actions/workflows/pages.yml)
 
-## Try it in your browser
+## Review a real public change
+
+1. Open [PRScope](https://nikhilsaini5490.github.io/prscope/) and choose **Import GitHub PR**.
+2. Select **Use TypeTools #88** or paste a public PR URL. Choose **Find Java files** and then **Scan**.
+3. Inspect the ranked files. Choose **Download Markdown** to save the merge base, head, changed methods, warnings and skipped files. Select **Inspect file** for the source comparison.
+4. Choose **Edit code → PR results** to revisit the last scan. Results stay in this tab until refresh.
+
+The browser considers up to ten modified or renamed Java files among the first 100 changes, up to 120 KB each. Removed methods and comparison changes come first. The browser estimates callers within each file. Use the hosted Java workflow for cross-file compiler analysis. A static scan cannot establish that a patch passes the project’s tests.
+
+[Example compiler review of TypeTools #88](https://github.com/Nikhilsaini5490/prscope/actions/runs/52007862502) · [Windows and Docker verification](https://github.com/Nikhilsaini5490/prscope/actions/workflows/java.yml)
+
+## Reproduce a regression in your browser
 
 Open the [live reviewer](https://nikhilsaini5490.github.io/prscope/) and click **Run review**. The proposed shipping calculation charges ₹49 on an order of exactly ₹500. Two of four checks fail. Inspect the call graph, choose **Apply in editor**, then run the review again. All four should pass. You can download the patch without changing a repository.
 

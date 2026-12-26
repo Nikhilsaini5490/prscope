@@ -207,3 +207,9 @@ button{line-height:1.4}
 #inside input[type=checkbox]{width:18px;height:18px;accent-color:#11644b}
 #inside .scrollTable{overflow:auto;max-height:45vh;margin-bottom:16px}
 #inside .no{color:#a13c35;font-weight:600}
+
+.scanRows article{border-top:1px solid var(--border);padding:15px 0}
+.scanRows article div{font:13px/1.6 monospace;overflow-wrap:anywhere;margin:6px 0}
+.scanRows article b{color:#12664f}
+.scanButton,#tryPR,#saveScan{margin:8px 0 12px}
+.editorTitle .buttons{flex-wrap:wrap}

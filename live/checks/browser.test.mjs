@@ -100,3 +100,30 @@ test('public PR importer uses merge base and actual head for renamed files',asyn
   assert.ok(urls.some(s=>s.endsWith('Old.java?ref='+fork)));
   assert.ok(urls.some(s=>s.endsWith('Shipping.java?ref='+head)));
 });
+
+import {suggestChecks} from '../src/engine.js';
+import {markdown,coverage} from '../src/scan.js';
+
+test('refund cutoff checks expose a change on day 30 and preserve existing checks',()=>{
+  const before='class Returns { boolean eligible(int day){return day >= 0 && day <= 30;} }';
+  const input={before,after:before.replace('<=','<'),checks:'eligible(30) = true'};
+  const rows=suggestChecks(input);
+  assert.deepEqual(rows.filter(x=>x.original!==x.proposed),[
+    {call:'Returns.eligible(30)',original:true,proposed:false,included:true}
+  ]);
+  assert.equal(rows.length,6);
+  assert.equal(review({...input,checks:rows.map(x=>x.call+' = '+x.original).join('\n')}).patched,before);
+});
+test('integer boundaries exclude overflow and unsupported signatures',()=>{
+  const before='class Capacity { boolean room(int n){return n < 2147483647;} boolean skip(String s){return s.length() > 0;} }';
+  const rows=suggestChecks({before,after:before.replace('<','<=').replace('>','>=')});
+  assert.deepEqual(rows.map(r=>r.call),['Capacity.room(2147483646)','Capacity.room(2147483647)']);
+});
+test('Markdown includes coverage, failed files, revision identity and no test claim',()=>{
+  const result={pr:{repo:'org/repo',number:7,base:'base123',head:'head456',total:105,choices:[1,2,3]},
+    rows:[{file:'A.java',label:'Method changed',report:{findings:[],warnings:[]},changed:[{id:'A#fee(int)',kind:'modified',line:3}],callers:1},
+    {file:'B.java',label:'Skipped',error:'File too large'}]};
+  assert.match(coverage(result),/1 analyzed · 1 skipped · 1 remaining/);
+  const report=markdown(result);
+  for(const phrase of ['base123','head456','A#fee(int)','No project tests ran','File too large'])assert.ok(report.includes(phrase));
+});

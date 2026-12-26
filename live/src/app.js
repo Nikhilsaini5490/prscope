@@ -1,3 +1,4 @@
+import {scan,coverage,markdown,limit} from './scan.js';
 import {createEditor,decorateChanges} from './editor.js';
 import {listChanges,importChange} from './github.js';
 "use strict";
@@ -249,23 +250,60 @@ $('guide').onclick=()=>modal("How to review Java",`
   <h3>Privacy and examples</h3><p>Analysis runs inside this tab. GitHub import requests only public PR data from GitHub. The review library includes three recorded Java runs. Use Open report to inspect exported reports.</p>
   <a href="licenses.txt" target="_blank" rel="noopener">Open-source licenses</a>`);
 $('import').onclick=()=>$('upload').click();
+let lastScan;
+function showScan(result){
+  const {pr,rows}=result;
+  modal("Review · "+pr.repo+" #"+pr.number,`
+    <p>${esc(coverage(result))}</p>
+    <p>Static analysis of each file. Removed methods and changed comparisons appear first. Caller counts cover the same file only.</p>
+    <button class="dark" id="saveScan">Download Markdown</button>
+    <section class="scanRows">${rows.map((r,i)=>`<article>
+    <b>${esc(r.label)}</b><div>${esc(r.file)}</div>
+    ${r.error?`<p>${esc(r.error)}</p>`:`<p>${r.changed.length} changed methods · ${r.callers} callers · ${r.report.findings.length} comparison changes</p>
+    <button data-openfile="${i}">Inspect file</button>`}</article>`).join('')}</section>`);
+  $('saveScan').onclick=()=>download(markdown(result),'prscope-'+pr.number+'.md');
+  for(const button of $('inside').querySelectorAll('[data-openfile]')){
+    button.onclick=()=>{
+      draft={...rows[Number(button.dataset.openfile)].input};
+      dialog.close();workbench();runReview();
+    };
+  }
+}
 function githubImport(){
   modal("Import a public pull request",`<form id="githubForm">
     <label for="prURL">GitHub pull request URL</label>
     <input type="url" id="prURL" required spellcheck="false" autocomplete="off" placeholder="https://github.com/owner/repository/pull/123">
-    <p>Choose a modified Java file from the first 100 changes. GitHub supplies both revisions. This tool never writes to the repository.</p>
+    <p>Scan up to 10 modified Java files or select one to inspect. Only the first 100 changes are listed. GitHub supplies both revisions.</p>
+    <button type="button" class="ghost" id="tryPR">Use TypeTools #88</button>
     <div id="choices"></div><p class="import-error" id="ghError" role="alert" hidden></p>
     <button class="dark" id="loadGH">Find Java files</button></form>`);
   const form=$('githubForm'),button=$('loadGH'),error=$('ghError'),choices=$('choices'),field=$('prURL');
   let pr=null;
+  $('tryPR').onclick=()=>{field.value='https://github.com/jhalterman/typetools/pull/88';field.oninput()};
   field.oninput=()=>{pr=null;choices.innerHTML='';button.textContent='Find Java files';error.hidden=true};
   form.onsubmit=async e=>{
-    e.preventDefault();button.disabled=true;field.disabled=true;error.hidden=true;
+    e.preventDefault();if(button.disabled)return;button.disabled=true;field.disabled=true;if($('scanPR'))$('scanPR').disabled=true;$('tryPR').disabled=true;error.hidden=true;
     try{
       if(!pr){
         button.textContent='Finding files…';
         pr=await listChanges(field.value);
-        choices.innerHTML=`<label for="pathSelect">Modified Java file</label><select id="pathSelect">${pr.choices.map((c,i)=>`<option value="${i}">${esc(c.filename)}</option>`).join('')}</select>`;
+        if(!dialog.open||!form.isConnected)return;
+        choices.innerHTML=`<label for="pathSelect">Modified Java file</label><select id="pathSelect">${pr.choices.map((c,i)=>`<option value="${i}">${esc(c.filename)}</option>`).join('')}</select>
+          <button class="scanButton" type="button" id="scanPR">Scan ${Math.min(limit,pr.choices.length)} Java file${pr.choices.length===1?'':'s'}</button>
+          <p id="progress" role="status"></p>`;
+        $('scanPR').onclick=async()=>{
+          const controls=[...form.querySelectorAll('button,select,input')];
+          controls.forEach(c=>c.disabled=true);
+          const progress=$('progress');
+          const active=()=>dialog.open&&form.isConnected;
+          try{
+            const result=await scan(pr,(n,name)=>{progress.textContent='Analyzing '+n+' of '+Math.min(limit,pr.choices.length)+' · '+name},active);
+            if(!active()||!result)return;
+            lastScan=result;
+            dialog.close();workbench();showScan(result);
+          }catch(ex){error.hidden=false;error.textContent=ex.message}
+          finally{controls.forEach(c=>c.disabled=false)}
+        };
       }else{
         button.textContent='Loading file…';
         const request=await importChange(pr,pr.choices[+form.querySelector('select').value]);
@@ -273,7 +311,7 @@ function githubImport(){
         draft=request;dialog.close();workbench();toast("Revisions loaded. Review the file or add checks.");
       }
     }catch(ex){error.hidden=false;error.textContent=ex.message}
-    finally{button.disabled=false;field.disabled=false;button.textContent=pr?'Load both versions':'Find Java files'}
+    finally{if(form.isConnected){$('tryPR').disabled=false;if($('scanPR'))$('scanPR').disabled=false;}button.disabled=false;field.disabled=false;button.textContent=pr?'Load both versions':'Find Java files'}
   };
   field.focus();
 }
@@ -284,7 +322,7 @@ function workbench(){
   $('origin').textContent='Java syntax analysis · Runs in this browser';
   $('main').innerHTML=`<div class="title editorTitle">
     <div><h1>Review Java changes</h1><p>Compare two versions, trace affected methods and test a proposed fix.</p></div>
-    <div class="buttons"><button id="github">${icon('branch')}Import GitHub PR</button><button class="dark" id="run">${icon('play')}Run review</button></div>
+    <div class="buttons">${lastScan?'<button id="scanBack">PR results</button>':''}<button id="github">${icon('branch')}Import GitHub PR</button><button class="dark" id="run">${icon('play')}Run review</button></div>
   </div>
   <div class="workTools"><div class="pair">${icon('file')}<span id="filename">${esc(draft.file||'Java source')}</span>${draft.title?`<span class="chip">${esc(draft.title)}</span>`:''}</div>
   <div class="pair"><button id="restore" class="ghost">${icon('reset')}Load example</button><button class="ghost" id="clear">Clear</button></div></div>
@@ -304,6 +342,7 @@ function workbench(){
   </section>
   <div class="bottomActions"><span class="pair">${icon('lock')}Pasted code stays in this tab.</span><button id="runBottom" class="dark">${icon('play')}Run review</button></div>`;
   $('github').onclick=githubImport;
+  if($('scanBack'))$('scanBack').onclick=()=>showScan(lastScan);
   $('restore').onclick=()=>{
     modal("Try a Java change",`<div class="scenarios">
       <button id="shipping">Free shipping at ₹500</button>

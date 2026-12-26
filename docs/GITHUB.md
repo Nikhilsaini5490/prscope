@@ -21,7 +21,7 @@ npm run build
 
 Serve `live/dist` over HTTP. For example, run `jwebserver -p 8000 -d "$PWD/dist"` from the live directory with JDK 21 installed. Open [localhost:8000](http://localhost:8000/). A local build includes the web client only. The Pages build adds the desktop ZIP. The separate `java Build.java export` command generates a viewer for the JVM examples.
 
-The browser imports a single modified Java file from the first 100 changed files, up to 120 KB. It uses the merge base and PR head reported by GitHub. File contents are requested from GitHub without credentials. If a fork is gone, the file exceeds the limit or GitHub rate limits requests, open the files manually. Pasted source and uploaded reports stay in the browser.
+The browser imports a single file or scans up to ten modified or renamed Java files from the first 100 changed files, up to 120 KB. It uses the merge base and PR head reported by GitHub. File contents are requested from GitHub without credentials. If a fork is gone, the file exceeds the limit or GitHub rate limits requests, open the files manually. Pasted source and uploaded reports stay in the browser.
 
 ## See a real pull request
 
