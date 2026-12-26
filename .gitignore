@@ -1,0 +1,16 @@
+build/
+reports/
+out/
+target/
+.idea/
+*.iml
+*.class
+.vscode/
+.env*
+.DS_Store
+
+/PRScope.jar
+/Open-Demo.html
+
+node_modules/
+live/dist/
