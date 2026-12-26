@@ -299,12 +299,34 @@ function workbench(){
   <section class="card testPanel">
     <div><div class="pair"><span class="testIcon">${icon('check')}</span><h2>Behavior checks</h2><span class="chip">Optional</span></div>
     <p>Enter one expected result per line. Leave this blank for code analysis only.</p>
-    <button class="ghost learn" id="format">Supported checks ${icon('book')}</button></div>
+    <button id="suggest" type="button">Suggest boundary checks</button> <button class="ghost learn" id="format">Supported checks ${icon('book')}</button></div>
     <div class="testEditor"><textarea id="checks" aria-label="Expected results" placeholder="fee(500) = 0" rows="4" spellcheck="false" autocapitalize="off" maxlength="4000"></textarea><button id="clearChecks" aria-label="Clear behavior checks">Clear</button></div>
   </section>
   <div class="bottomActions"><span class="pair">${icon('lock')}Pasted code stays in this tab.</span><button id="runBottom" class="dark">${icon('play')}Run review</button></div>`;
   $('github').onclick=githubImport;
-  $('restore').onclick=()=>{draft=newDraft();workbench()};
+  $('restore').onclick=()=>{
+    modal("Try a Java change",`<div class="scenarios">
+      <button id="shipping">Free shipping at ₹500</button>
+      <button id="inventory">Reserve the last item in stock</button>
+      <button id="returns">Accept a return on day 30</button>
+      <button id="capacity">Reject a booking when seats run out</button>
+    </div><p>Each example replaces the editor contents. Try Suggest boundary checks, then run the review.</p>`);
+    const load=input=>{dialog.close();draft=input;workbench()};
+    $('shipping').onclick=()=>load(newDraft());
+    function scenario(id,type,method,expr,broken,check){
+      const before=`public class ${type} {
+    static boolean ${method} {
+        return ${expr};
+    }
+}
+`;
+      $(id).onclick=()=>load({file:type+'.java',before,after:before.replace(expr,broken),checks:check});
+    }
+    scenario('inventory','Inventory','canReserve(int stock)','stock >= 1','stock > 1','canReserve(1) = true');
+    scenario('returns','Refund','eligible(int days)','days >= 0 && days <= 30','days >= 0 && days < 30','eligible(30) = true');
+    scenario('capacity','Booking','canBook(int seats)','seats > 0','seats >= 0','canBook(0) = false');
+  };
+  $('suggest').onclick=()=>runReview(true);
   $('clear').onclick=()=>{draft={before:'',after:'',checks:'',file:''};workbench();editors[0].focus()};
   $('checks').value=draft.checks;
   $('checks').oninput=()=>{draft.checks=$('checks').value};
@@ -345,12 +367,14 @@ function workbench(){
   $('run').onclick=$('runBottom').onclick=runReview;
   window.scrollTo(0,0);
 }
-async function runReview(){
+async function runReview(suggest=false){
+  suggest=suggest===true;
   if(currentJob)return;
-  const buttons=[$('run'),$('runBottom')],err=$('reviewError');
+  const buttons=[$('run'),$('runBottom'),$('suggest')],err=$('reviewError');
   err.hidden=true;
   for(const b of buttons){b.disabled=true;b.textContent='Reviewing…'}
   const pending={...draft};
+  const labels=buttons.map(b=>b.id==='suggest'?'Suggest boundary checks':icon('play')+'Run review');
   let timeout;
   try {
     const worker=currentJob=new Worker('worker.js');
@@ -358,18 +382,34 @@ async function runReview(){
       worker.onmessage=event=>resolve(event.data);
       worker.onerror=()=>reject(Error('Could not load the review engine. Refresh the page and try again.'));
       timeout=setTimeout(()=>reject(Error('The analysis took too long. Try a smaller change.')),9000);
-      worker.postMessage(pending);
+      worker.postMessage({...pending,suggest});
     });
     if(worker!==currentJob||!err.isConnected)return;
     if(result.error)throw Error(result.error);
     if(JSON.stringify(pending)!==JSON.stringify(draft))throw Error('The input changed. Run the review again.');
+    if(suggest){
+      if(!result.rows.length)throw Error("No extra checks found. Try a changed method with one int parameter and a numeric comparison. Use int or boolean return values.");
+      const rows=result.rows;
+      modal("Review suggested checks",`<p>These values come from the original code. Select the behaviors you want to keep. A difference may be intentional. Disabled boxes already have a check.</p>
+        <div class="scrollTable"><table><thead><tr><th>Keep</th><th>Call</th><th>Original</th><th>Proposed</th></tr></thead>
+        <tbody>${rows.map((r,i)=>`<tr><td><input type="checkbox" aria-label="Keep ${esc(r.call)}" value="${i}" checked ${r.included?'disabled title="Already covered"':''}></td><td>${esc(r.call)}</td><td>${r.original}</td><td class="${r.original===r.proposed?'':'no'}">${r.proposed} ${r.original!==r.proposed?'(changed)':''}</td></tr>`).join('')}</tbody></table></div>
+        <button id="addChecks" class="dark">${rows.every(r=>r.included)?'Done':'Add selected checks'}</button>`);
+      $('addChecks').onclick=()=>{
+        const selected=[...$('inside').querySelectorAll('input:checked:enabled')].map(c=>rows[Number(c.value)]);
+        const value=[draft.checks.trim(),...selected.map(r=>r.call+' = '+r.original)].filter(Boolean).join('\n');
+        if(value.split('\n').length>20){toast('Select fewer checks. The limit is 20.');return}
+        if(value.length>4000){toast('Select fewer checks to stay under 4,000 characters.');return}
+        draft.checks=$('checks').value=value;dialog.close();$('checks').focus();
+      };
+      return;
+    }
     latest={...result,input:pending};imported='live';data={version:1,reviews:[latest.report]};show(0);
   }catch(e){
     if(err.isConnected){err.hidden=false;err.textContent=e.message;err.scrollIntoView({block:'nearest'})}
   }finally{
     if(err.isConnected){currentJob?.terminate();currentJob=null}
     clearTimeout(timeout);
-    for(const b of buttons){b.disabled=false;b.innerHTML=icon('play')+'Run review'}
+    buttons.forEach((b,i)=>{b.disabled=false;b.innerHTML=labels[i]})
   }
 }
 function evidence(r){

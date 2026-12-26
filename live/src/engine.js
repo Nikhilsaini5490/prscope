@@ -320,3 +320,42 @@ export function review({before,after,checks='',file='',title='',baseName='',head
   return {patched,report:{title:title||'Review of '+file.split('/').at(-1),key:'',base:baseName||'original',head:headName||'proposed',status,
     summary,runner:'Browser',engine:'rules',files:before===after?[]:[file],nodes,edges,findings,runs,attempts,patch,warnings,methods:b.methods.size,tokens:0,ms:Math.max(1,Math.round(performance.now()-start))}};
 }
+
+// Probe integer boundaries in both revisions. Original results are hypotheses,
+// so the UI asks for review before adding any generated checks.
+export function suggestChecks({before,after,checks=''}) {
+  const a=parseInput(clean(before),'original'), b=parseInput(clean(after),'proposal');
+  const existing=checksOf(checks), seen=new Set(), rows=[];
+  let budget=100;
+  for(const m of b.all){
+    const old=a.methods.get(m.id);
+    if(!old||m.params.length!==1||m.params[0].type!=='int'||!['boolean','int'].includes(m.returnType))continue;
+    if(old.signature===m.signature&&a.classSignatures===b.classSignatures)continue;
+    const arg=m.params[0].name;
+    for(const c of [...m.comparisons,...old.comparisons]){
+      const value=c.left===arg?c.right:c.right===arg?c.left:null;
+      if(value===null)continue;
+      for(const index of [a,b]){
+        const constant=index.fields.get(m.owner+'.'+value);
+        let limit;
+        try{limit=readValue((constant?take(index.s,constant):value).replaceAll('_',''))}catch{continue}
+        if(typeof limit!=='number')continue;
+        for(const n of [limit-1,limit,limit+1]){
+          if(n>2147483647||n< -2147483648)continue;
+          const call=m.owner+'.'+m.name+'('+n+')';
+          if(seen.has(call))continue;
+          const included=existing.some(t=>(!t.owner||t.owner===m.owner)&&t.name===m.name&&t.args.length===1&&t.args[0]===n);
+          seen.add(call);
+          if(--budget<0)return rows;
+          const test={owner:m.owner,name:m.name,args:[n]};
+          try{
+            const original=evaluate(a,test),proposed=evaluate(b,test);
+            rows.push({call,original,proposed,included});
+          }catch{continue}
+          if(rows.length>=20)return rows;
+        }
+      }
+    }
+  }
+  return rows;
+}

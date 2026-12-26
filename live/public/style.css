@@ -201,3 +201,9 @@ button{line-height:1.4}
 @media(max-width:1000px){.editorTitle{align-items:flex-start;flex-wrap:wrap;gap:16px}.testPanel{grid-template-columns:1fr 1.1fr}.grid:has(.evidence){grid-template-columns:100%}}
 @media(max-width:800px){.compareGrid{grid-template-columns:100%}.codeBox{height:290px}.testPanel{grid-template-columns:1fr;gap:15px;padding:18px}.sourceTitle{padding:9px 12px}.editorTitle p{font-size:.97rem}.bottomActions{align-items:flex-start;flex-wrap:wrap}#runBottom{display:flex}.workTools .chip{display:none}.cardTitle{flex-wrap:wrap}}
 @media(max-width:610px){.bar{height:auto;padding-block:10px}#main{padding-top:22px}.editorTitle{margin-bottom:15px}.editorTitle p{font-size:.94rem}.buttons{gap:8px}.buttons button{padding:10px 11px;font-size:.86rem}.buttons #run{min-width:115px}.workTools{gap:5px}.workTools button{font-size:.82rem;padding:5px}.workTools .pair{gap:2px}.workTools>.pair:first-child{gap:4px}#filename{font-size:.81rem}.sourceCard .cm-scroller{font-size:13px}.sourceTitle h2,.testPanel h2{font-size:1rem}.testPanel p{font-size:.9rem}#runBottom{width:100%}.bottomActions{gap:16px;flex-direction:column-reverse}.evidence td,.evidence th{padding-inline:8px}.evidence td:first-child,.evidence th:first-child{padding-left:12px}.title:not(.editorTitle) .buttons button{font-size:.85rem}.file{flex-wrap:wrap}.title .meta{max-width:90vw}.title>div{min-width:0}.testPanel .pair{flex-wrap:wrap}.testEditor textarea{font-size:14px}.sourceTitle button.ghost{font-size:.84rem}}
+
+.scenarios{display:grid;gap:10px}.scenarios button{justify-content:flex-start;text-align:left;white-space:normal}
+#suggest{margin:6px 6px 6px 0;color:#11644b;background:#edf9f4}
+#inside input[type=checkbox]{width:18px;height:18px;accent-color:#11644b}
+#inside .scrollTable{overflow:auto;max-height:45vh;margin-bottom:16px}
+#inside .no{color:#a13c35;font-weight:600}
