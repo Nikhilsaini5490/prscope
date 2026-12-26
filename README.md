@@ -173,3 +173,7 @@ See [the GitHub Actions guide](docs/GITHUB.md) for a real PR exercise and instru
 | No Java sources | Confirm committed files and the module path. A folder containing src/main/java is the review root. |
 | Docker unavailable | Start Docker Desktop and pull the image. Use the JDK-only demo or a static review while Docker is unavailable. |
 | No model patch | Check `ollama list`, the failed checks and report warnings. Compare with the rules baseline. |
+
+## Review history and team settings
+
+Choose **History** to save and reopen browser reviews on this device. Shared PostgreSQL summaries and GitHub login require a configured Supabase project. See [team setup and access controls](docs/TEAMS.md). The PRScope repository also includes an automated GitHub review summary comment workflow.

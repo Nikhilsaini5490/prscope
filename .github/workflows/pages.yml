@@ -22,6 +22,9 @@ jobs:
           cache: npm
           cache-dependency-path: live/package-lock.json
       - name: Test and bundle the interactive reviewer
+        env:
+          PRSCOPE_URL: ${{ vars.PRSCOPE_URL }}
+          PRSCOPE_KEY: ${{ vars.PRSCOPE_KEY }}
         working-directory: live
         run: |
           npm ci --no-audit --no-fund

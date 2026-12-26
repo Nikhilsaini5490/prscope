@@ -1,3 +1,4 @@
+import {workspace} from './workspace.js';
 import {scan,coverage,markdown,limit} from './scan.js';
 import {createEditor,decorateChanges} from './editor.js';
 import {listChanges,importChange} from './github.js';
@@ -171,7 +172,7 @@ function show(idx){
   const files=`<section class="card"><div class="cardTitle"><div>${icon('file')}<h2>Changed Java files</h2></div></div>${r.files.slice(0,30).map(p=>`<div class="file">${esc(p)}</div>`).join('')||'<p class="panel-text">No tracked Java changes found.</p>'}</section>`;
   $('main').innerHTML=`<div class="title"><div><div class="headline"><h1>${esc(r.title)} <span>${esc(r.key)}</span></h1>${badge(r)}</div>
     <div class="meta">${icon('branch')}<code>${esc(r.head)}</code>${icon('merge')}<code>${esc(r.base)}</code><span class="dot">·</span>${icon('clock')}${timing}<span class="dot">·</span>${esc(engine)}</div></div>
-    <div class="buttons"><button id="back">${icon('code')}${live?'Edit code':'New review'}</button><button class="dark" id="save">${icon('download')}${r.patch?'Download patch':'Save report'}</button></div></div>
+    <div class="buttons">${live?'<button id="history">Save to history</button>':''}<button id="back">${icon('code')}${live?'Edit code':'New review'}</button><button class="dark" id="save">${icon('download')}${r.patch?'Download patch':'Save report'}</button></div></div>
     ${r.warnings.length?`<div class="warn">${r.warnings.map(esc).join('<br>')}</div>`:''}
     <div class="grid"><section class="card graph"><div class="cardTitle"><div>${icon('graph')}<h2>Impact graph</h2></div>
     <div class="legend"><span>Changed</span><span>Caller</span></div></div>
@@ -228,10 +229,20 @@ function destroyEditors(){
   clearTimeout(paintTimer);editors.forEach(e=>e.destroy());editors=[];
   if(currentJob){currentJob.terminate();currentJob=null;}
 }
+function dashboard(){
+  modal('Review history','<div id="dashboard"></div>');
+  const root=$('dashboard');
+  workspace(root,latest,input=>{dialog.close();draft={...input};workbench();runReview()})
+    .catch(e=>root.prepend(document.createTextNode(e.message)));
+}
 function choose(){
   const rows=[...(latest?[{report:latest.report,mode:'live'}]:[]),...(initial?.reviews||[]).map(report=>({report,mode:'example'}))];
   if(imported===true)rows.push(...data.reviews.map(report=>({report,mode:'file'})));
   modal("Review library",rows.map(({report:r,mode},i)=>`<button class="item" data-id="${i}"><span>${esc(r.title)}<small>${mode==='live'?'Latest browser review':mode==='example'?'Recorded example '+esc(r.key):'Imported report'}</small></span>${badge(r)}</button>`).join("")||'<p>No reviews yet. Run a review to get started.</p>');
+  const historyButton=document.createElement('button');
+  historyButton.textContent='Saved reviews';
+  historyButton.onclick=dashboard;
+  $('inside').prepend(historyButton);
   document.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>{
     const {report,mode}=rows[+b.dataset.id];dialog.close();
     if(mode==='example'){data=initial;imported=false;show(data.reviews.indexOf(report))}
@@ -342,6 +353,8 @@ function workbench(){
   </section>
   <div class="bottomActions"><span class="pair">${icon('lock')}Pasted code stays in this tab.</span><button id="runBottom" class="dark">${icon('play')}Run review</button></div>`;
   $('github').onclick=githubImport;
+  const history=document.createElement('button');history.textContent='History';history.onclick=dashboard;
+  $('github').before(history);
   if($('scanBack'))$('scanBack').onclick=()=>showScan(lastScan);
   $('restore').onclick=()=>{
     modal("Try a Java change",`<div class="scenarios">
@@ -459,6 +472,7 @@ function evidence(r){
     <tbody>${checks.map((c,i)=>`<tr><td>${esc(c.name)}</td>${r.runs.map((t,j)=>{const x=t.checks[i];return `<td><button data-run="${j}" class="ghost ${x.passed?'yes':'no'}">${icon(x.passed?'yes':'no')}${esc(x.unsupported?'Skipped':x.actual)}</button></td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 function reportActions(r){
+  if($('history'))$('history').onclick=dashboard;
   $('back').onclick=workbench;
   if($('json'))$('json').onclick=()=>download(JSON.stringify({version:1,reviews:[r]},null,2),'review.json');
   if($('apply'))$('apply').onclick=()=>{draft={...latest.input,after:latest.patched};workbench();toast('Repair applied in the editor. Run the review to check again.')};

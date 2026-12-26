@@ -1,0 +1,47 @@
+name: Publish PRScope review
+on:
+  workflow_run:
+    workflows: ['PRScope review']
+    types: [completed]
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+concurrency:
+  group: review-comment-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const run=context.payload.workflow_run
+            const {owner,repo}=context.repo
+            const marker='<!-- prscope:summary:v1 -->'
+            if (!run.head_repository || run.path!=='.github/workflows/review.yml') return
+            const {data:prs}=await github.rest.pulls.list({owner,repo,state:'open',head:run.head_repository.owner.login+':'+run.head_branch})
+            const matches=prs.filter(p=>p.head.sha===run.head_sha && p.head.repo?.id===run.head_repository.id)
+            if(matches.length!==1) return
+            const issue_number=matches[0].number
+            const params={owner,repo,issue_number}
+            const comments=await github.paginate(github.rest.issues.listComments,{...params,per_page:100})
+            const old=comments.find(c=>c.user.login==='github-actions[bot]' && c.body.startsWith(marker))
+            if(old && Number(old.body.match(/run:(\d+)/)?.[1])>run.id)return
+            const files=await github.paginate(github.rest.pulls.listFiles,{owner,repo,pull_number:issue_number,per_page:100})
+            const java=files.filter(f=>f.filename.endsWith('.java'))
+            const shop=files.some(f=>[f.filename,f.previous_filename].some(n=>n?.startsWith('examples/shop/src/')))
+            const result=run.conclusion==='success'?'Review job completed':'Review job needs attention'
+            const link='https://github.com/'+owner+'/'+repo+'/actions/runs/'+run.id
+            const body=[marker,'<!-- run:'+run.id+' -->','### PRScope · '+result,'',
+              'Revision '+run.head_sha.slice(0,10)+' · '+java.length+' changed Java files in the GitHub diff.',
+              shop?'The checkout test gate was requested. Check the run for the suite result and any proposed patch.':'Static analysis only. No project tests were requested.',
+              '', '[Open review summary and artifacts]('+link+')',
+              'Download **prscope-results** when available. Open review.json in PRScope to explore the graph.'].join('\n')
+            const {data:current}=await github.rest.pulls.get({owner,repo,pull_number:issue_number})
+            if(current.head.sha!==run.head_sha || current.state!=='open') return
+            if(old)await github.rest.issues.updateComment({owner,repo,comment_id:old.id,body})
+            else await github.rest.issues.createComment({...params,body})

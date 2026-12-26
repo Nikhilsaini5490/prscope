@@ -38,7 +38,7 @@ The compiler reads Git objects on the host with processing disabled, an empty us
 
 Only the bundled, trusted examples execute directly on the host. Build PRScope itself from trusted sources. For Git snapshots, each test container gets only a read-only staging folder. No .git directory, host Docker socket, credentials or project build scripts are mounted. The container has no external network, all Linux capabilities dropped, one CPU, 640 MB of memory, 128 processes, temporary scratch space and a 55-second timeout. Docker shares a kernel and is not a complete hostile-code boundary. Run unfamiliar code only on an isolated disposable runner. Do not use a persistent self-hosted runner for public PRs.
 
-Reports can contain source excerpts, test logs and model output. Keep sensitive reports local. Open report reads JSON in browser memory and never uploads it. A report from another person is untrusted. Only apply a patch after inspecting its content and verifying the target commit. The GitHub workflow requests read-only contents, stores artifacts for five days and never merges, writes to a branch or posts comments.
+Reports can contain source excerpts, test logs and model output. Keep sensitive reports local. Open report reads JSON in browser memory and never uploads it. A report from another person is untrusted. Only apply a patch after inspecting its content and verifying the target commit. The GitHub workflow requests read-only contents, stores artifacts for five days and never merges or writes to a branch. A separate metadata-only workflow updates a PR summary comment.
 
 ## Measurements
 
