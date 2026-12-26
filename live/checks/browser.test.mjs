@@ -127,3 +127,12 @@ test('Markdown includes coverage, failed files, revision identity and no test cl
   const report=markdown(result);
   for(const phrase of ['base123','head456','A#fee(int)','No project tests ran','File too large'])assert.ok(report.includes(phrase));
 });
+test('nested generic declarations retain real shifts and string contents',()=>{
+  const before='class Report<T extends List<?>> {\n String sample="List<List<T>>";\n int half(int x) {return x >> 1;}\n}';
+  const after=before.replace('>> 1','>> 2');
+  const {report}=review({before,after});
+  assert.equal(report.nodes.length,1);
+  assert.ok(report.nodes[0].source.includes('x >> 2'));
+  assert.ok(report.nodes[0].previous.includes('x >> 1'));
+  assert.equal(report.patch,'');
+});

@@ -27,6 +27,24 @@ function canonical(s,n){
 }
 function location(text,idx){return text.slice(0,idx).split('\n').length}
 function identifier(s,n){return take(s,child(n,'Definition'))}
+// Lezer can read adjacent generic closing brackets as a shift operator.
+// Retry only after a parse error, on lines with nested type arguments.
+// The normalized version is restricted to static analysis and never patched.
+function staticInput(source,side){
+  try{return parseInput(source,side)}
+  catch(error){
+    if(!error.message.startsWith('Check the '))throw error;
+    const normalized=source.split('\n').map(line=>{
+      if(!line.includes('>>')||line.includes('"')||line.includes("'")||line.includes('//')||line.includes('/*'))return line;
+      return line.replace(/\b[A-Z][\w$]*\s*<[\w$.,? \t@[\]]{0,180}<[\w$.,? \t<>@[\]]{0,260}?>{2,}(?![=>])/g,
+        type=>type.replace(/>{2,}/g,closers=>closers.split('').join(' ')));
+    }).join('\n');
+    if(normalized===source)throw error;
+    const index=parseInput(normalized,side);
+    index.normalized=true;
+    return index;
+  }
+}
 function parseInput(source,side){
   if(!source.trim())throw Error('Add Java code to both editors before running a review.');
   if(source.length>120000)throw Error('Choose a smaller file. Each editor accepts up to 120,000 characters.');
@@ -283,10 +301,12 @@ export function review({before,after,checks='',file='',title='',baseName='',head
   const start=performance.now();
   before=clean(before);after=clean(after);
   const tests=checksOf(checks);
-  const a=parseInput(before,'original'),b=parseInput(after,'proposed version');
+  const parse=tests.length?parseInput:staticInput;
+  const a=parse(before,'original'),b=parse(after,'proposed version');
   if(!/^(?:[A-Za-z0-9_$.-]+\/)*[A-Za-z0-9_$-]+\.java$/.test(file)||file.split('/').some(p=>p==='..'||p==='.'))file=b.file;
   const {nodes,edges,findings,changes}=graph(a,b,file);
   const warnings=[],runs=[],attempts=[];
+  if(a.normalized||b.normalized)warnings.push('Nested generic brackets were spaced for static parsing. Verify the original files with javac.');
   if(a.classSignatures!==b.classSignatures)warnings.push('A field declaration changed. Check its uses separately from the method graph.');
   let status='analyzed',summary=nodes.length?'Inspect the changed methods and their callers. Add expected results to test the behavior.':'No method changes found. Check field and type declarations separately.';
   let patch='',patched='';

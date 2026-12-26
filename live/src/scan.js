@@ -31,7 +31,7 @@ export async function scan(pr,progress,active){
       const callers=report.nodes.length-changed.length;
       const priority=removed?3:report.findings.length?2:report.warnings.length?1:0;
       const label=removed?'Method removed':report.findings.length?'Comparison changed':
-        report.warnings.length?'Check fields':changed.length?'Method changed':'Inspect manually';
+        report.warnings.length?'Review warnings':changed.length?'Method changed':'Inspect manually';
       rows.push({input,report,changed,callers,priority,label,file:choice.filename});
     }catch(e){
       rows.push({file:choice.filename,error:e.message,priority:-1,label:'Skipped'});
