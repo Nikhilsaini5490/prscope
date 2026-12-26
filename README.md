@@ -43,6 +43,15 @@ On Windows you can also extract the [desktop ZIP](https://nikhilsaini5490.github
 
 In **Compare Java**, paste two self-contained sources up to 100,000 characters each. The compiler analyzes the change without executing pasted code. For test execution, use the Git and Docker commands below.
 
+### Windows Docker launcher
+
+Extract the desktop ZIP into a writable folder. Install JDK 21, Git and Docker Desktop with Linux containers. Close the standard demo if it is using port 8787. Double-click **Start-Docker.cmd**. The first run downloads the Java image if needed.
+
+- Press **1** for a reproducible two-commit regression and Docker repair. The sample folder is reused on later runs.
+- Press **2** to review HEAD against its previous commit in a trusted local repository. Enter the repository folder, then a module path using forward slashes or just Enter for the root. Only standard JDK projects with the test layout below support automatic testing. Use static analysis for other layouts.
+
+Read the patch in `reports/candidate.patch` when one passes. The launcher leaves your original repository unchanged. Reports in the launcher folder are replaced on each review.
+
 ## Explore the three JVM examples
 
 A store lowers its free shipping threshold from ₹1,000 to ₹500. A developer types `>` instead of `>=`. Orders of ₹499 and ₹501 look correct. An order of exactly ₹500 gets charged an extra ₹49.

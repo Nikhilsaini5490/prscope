@@ -61,3 +61,6 @@ jobs:
         run: java -jar build/prscope.jar sample
       - name: Review Git commits on Windows
         run: java -jar build/prscope.jar review --repo build/sample-repo --scope examples/shop --base main --head HEAD
+      - name: Smoke test Windows Docker launcher through Git analysis
+        shell: cmd
+        run: call Start-Docker.cmd --check
