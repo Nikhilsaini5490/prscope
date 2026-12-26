@@ -1,0 +1,28 @@
+name: Verify PRScope
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: java Build.java test
+      - run: java Build.java sample
+      - name: Verify the Docker repair against a disposable Git repository
+        run: |
+          docker pull eclipse-temurin:21-jdk
+          java -jar build/prscope.jar review --repo build/sample-repo --scope examples/shop --base main --head HEAD --repair rules
+          test -s reports/candidate.patch
+          git -C build/sample-repo apply --check "$PWD/reports/candidate.patch"
+          cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"

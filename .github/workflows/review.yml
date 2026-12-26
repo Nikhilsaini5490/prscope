@@ -1,0 +1,59 @@
+name: PRScope review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: prscope-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out only the base reviewer
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch the PR as Git objects without checking it out
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin "refs/pull/$PR/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$SHA"
+      - name: Build trusted reviewer and compare commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          java Build.java build
+          base=$(git merge-base "$BASE" "$HEAD_SHA")
+          java -jar build/prscope.jar review --repo . --base "$base" --head "$HEAD_SHA"
+          cp reports/review.json reports/engine.json
+          cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+          if ! git diff --quiet "$base" "$HEAD_SHA" -- examples/shop/src; then
+            docker pull eclipse-temurin:21-jdk
+            java -jar build/prscope.jar review --repo . --scope examples/shop --base "$base" --head "$HEAD_SHA" --repair rules --gate || rc=$?
+            cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+            exit "${rc:-0}"
+          fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: prscope-results
+          path: reports/
+          retention-days: 5
+          if-no-files-found: warn

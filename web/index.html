@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14221f">
+<title>PRScope · Java pull request reviews</title>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="#"><img src="mark.svg" width="36" height="36" alt="">PRScope</a>
+<span class="divider"></span><button id="choose" class="ghost"><span data-i="layers"></span><span id="choice">Reviews</span><span data-i="down"></span></button>
+<div class="grow"></div>
+<button class="ghost" id="guide"><span data-i="book"></span><span class="wide">How it works</span><span class="narrow">Guide</span></button>
+<button id="import"><span data-i="open"></span>Open report</button>
+<input type="file" accept="application/json,.json" id="upload" hidden></div></header>
+<main class="wrap" id="main" aria-live="polite"><p>Loading review…</p></main>
+<footer class="wrap"><span>PRScope &nbsp; / &nbsp; Java 21</span><span id="origin"></span></footer>
+<dialog id="dialog"><div class="dialogTitle"><h2 id="heading"></h2><button id="close" class="ghost" aria-label="Close" data-i="x"></button></div><div id="inside"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

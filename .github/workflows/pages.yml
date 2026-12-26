@@ -1,0 +1,58 @@
+name: Publish PRScope
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: live/package-lock.json
+      - name: Test and bundle the interactive reviewer
+        working-directory: live
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check the Java engine and package the Windows launcher
+        run: |
+          java Build.java test
+          java Build.java build
+          mkdir -p build/package/prscope
+          git archive HEAD | tar -x -C build/package/prscope
+          cp build/prscope.jar build/package/prscope/PRScope.jar
+          (cd build/package && zip -qr ../../live/dist/PRScope-Desktop.zip prscope)
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: live/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
