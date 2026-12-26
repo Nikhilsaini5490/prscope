@@ -20,9 +20,9 @@ revoke all on public.review_members, public.review_history from public,anon,auth
 grant select,delete on public.review_members,public.review_history to authenticated;
 grant insert(member_id) on public.review_members to authenticated;
 grant insert(title,outcome,changed,callers) on public.review_history to authenticated;
-create policy read_members on public.review_members for select to authenticated using(owner_id=auth.uid() or member_id=auth.uid());
-create policy add_members on public.review_members for insert to authenticated with check(owner_id=auth.uid());
-create policy revoke_members on public.review_members for delete to authenticated using(owner_id=auth.uid());
-create policy read_history on public.review_history for select to authenticated using(owner_id=auth.uid() or exists(select 1 from public.review_members m where m.owner_id=review_history.owner_id and m.member_id=auth.uid()));
-create policy add_history on public.review_history for insert to authenticated with check(owner_id=auth.uid());
-create policy delete_history on public.review_history for delete to authenticated using(owner_id=auth.uid());
+create policy read_members on public.review_members for select to authenticated using(owner_id=(select auth.uid()) or member_id=(select auth.uid()));
+create policy add_members on public.review_members for insert to authenticated with check(owner_id=(select auth.uid()));
+create policy revoke_members on public.review_members for delete to authenticated using(owner_id=(select auth.uid()));
+create policy read_history on public.review_history for select to authenticated using(owner_id=(select auth.uid()) or exists(select 1 from public.review_members m where m.owner_id=review_history.owner_id and m.member_id=(select auth.uid())));
+create policy add_history on public.review_history for insert to authenticated with check(owner_id=(select auth.uid()));
+create policy delete_history on public.review_history for delete to authenticated using(owner_id=(select auth.uid()));

@@ -37,7 +37,35 @@ export async function workspace(root,latest,open){
   async function query(q){const res=await q;if(res.error)throw res.error;return res.data}
   const {session}=await query(db.auth.getSession());
   if(!session){
-    button('Sign in with GitHub',()=>query(db.auth.signInWithOAuth({provider:'github',options:{redirectTo:location.origin+location.pathname}})));
+    const settings=await fetch(PRSCOPE_URL+'/auth/v1/settings',{headers:{apikey:PRSCOPE_KEY},signal:AbortSignal.timeout(10000)});
+    if(!settings.ok)throw Error('Team sign-in unavailable. Local history still works.');
+    const config=await settings.json();
+    if(config.external?.email){
+      add('p','Sign in to share summaries. Your Java files stay on this device.');
+      const form=add('form','');
+      function field(type,label){
+        const input=document.createElement('input');
+        input.type=type;input.required=true;input.placeholder=label;
+        input.setAttribute('aria-label',label);input.autocomplete=type==='email'?'username':'current-password';
+        form.append(input);return input;
+      }
+      const email=field('email','Email address'),password=field('password','Password');
+      form.onsubmit=e=>e.preventDefault();
+      const credentials=()=>({email:email.value.trim(),password:password.value});
+      button('Sign in',async()=>{
+        if(!form.reportValidity())return;
+        await query(db.auth.signInWithPassword(credentials()));await reload();
+      });
+      if(!config.disable_signup)button('Create account',async()=>{
+        if(!form.reportValidity())return;
+        if(password.value.length<10)throw Error('Choose at least 10 characters.');
+        const result=await query(db.auth.signUp({...credentials(),options:{emailRedirectTo:location.origin+location.pathname}}));
+        if(result.session)return reload();
+        password.value='';
+        add('p','Check your email for confirmation, then return here to sign in.');
+      });
+    }
+    if(config.external?.github)button('Sign in with GitHub',()=>query(db.auth.signInWithOAuth({provider:'github',options:{redirectTo:location.origin+location.pathname}})));
     return;
   }
   const uid=session.user.id;
