@@ -177,3 +177,7 @@ See [the GitHub Actions guide](docs/GITHUB.md) for a real PR exercise and instru
 ## Review history and team settings
 
 Choose **History** to save and reopen browser reviews on this device. Shared PostgreSQL summaries and GitHub login require a configured Supabase project. See [team setup and access controls](docs/TEAMS.md). The PRScope repository also includes an automated GitHub review summary comment workflow.
+
+## Create a local repair commit
+
+Run Start-Docker.cmd and select 1 for the sample or 2 for a trusted project. When a candidate passes, review the diff and choose **Create local fix commit** or **Skip**. This requires a graphical desktop, a configured Git author and the --open option. The new prscope/fix-… branch starts at the reviewed commit. Staged files and the current checkout stay in place. A branch with the same name is never overwritten. Check the terminal for the branch name or Git errors. For the sample, inspect it with `git -C build/sample-repo branch --list "prscope/*"`. Nothing is pushed to GitHub automatically.
