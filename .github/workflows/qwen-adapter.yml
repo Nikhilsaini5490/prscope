@@ -1,0 +1,32 @@
+name: Qwen output adapter
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['training/adapter.py']
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - working-directory: training
+        env:
+          HF_HUB_DISABLE_XET: '1'
+        run: |
+          pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install transformers==4.51.3 accelerate==1.6.0 scikit-learn numpy
+          python train.py
+          python -u adapter.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen-adapters
+          path: training/*-adapter.json
+          if-no-files-found: error
