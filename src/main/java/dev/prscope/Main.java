@@ -21,6 +21,47 @@ public final class Main {
     static final Map<String,String> TYPES=Map.of("/index.html","text/html","/app.js","text/javascript",
         "/style.css","text/css","/mark.svg","image/svg+xml","/reviews.json","application/json");
 
+    // Use a private index so staged files and the working tree are never changed.
+    private static void offerFix(Path repo, String head, String patch) throws Exception {
+        String branch="prscope/fix-"+head.substring(0,12);
+        var preview=new javax.swing.JTextArea("Repository: "+repo+"\nNew local branch: "+branch+
+            "\nBase commit: "+head+"\nYour current files stay in place. Nothing is pushed.\n\n"+patch,17,74);
+        preview.setEditable(false);
+        preview.setCaretPosition(0);
+        int choice=javax.swing.JOptionPane.showOptionDialog(null,new javax.swing.JScrollPane(preview),
+            "PRScope | Review Docker-tested repair",javax.swing.JOptionPane.YES_NO_OPTION,
+            javax.swing.JOptionPane.PLAIN_MESSAGE,null,new String[]{"Create local fix commit","Skip"},"Skip");
+        if(choice!=0)return;
+        Path temp=Files.createTempDirectory("prscope-fix-");
+        try {
+            Path diff=Files.writeString(temp.resolve("fix.patch"),patch,UTF_8);
+            Path index=temp.resolve("index");
+            gitIndex(repo,index,"read-tree",head);
+            gitIndex(repo,index,"apply","--cached","--whitespace=nowarn",diff.toString());
+            String tree=gitIndex(repo,index,"write-tree");
+            String commit=gitIndex(repo,index,"commit-tree",tree,"-p",head,"-m","Apply Docker-tested PRScope repair");
+            gitIndex(repo,index,"branch",branch,commit);
+            System.out.println("Created local branch "+branch+" at "+commit);
+        } finally {
+            Files.deleteIfExists(temp.resolve("index.lock"));
+            Files.deleteIfExists(temp.resolve("index"));
+            Files.deleteIfExists(temp.resolve("fix.patch"));
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private static String gitIndex(Path repo,Path index,String... args) throws Exception {
+        var cmd=new ArrayList<>(List.of("git","--no-replace-objects"));
+        cmd.addAll(List.of(args));
+        var builder=new ProcessBuilder(cmd).directory(repo.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT);
+        builder.environment().put("GIT_INDEX_FILE",index.toAbsolutePath().toString());
+        var process=builder.start();
+        process.getOutputStream().close();
+        String result=new String(process.getInputStream().readAllBytes(),UTF_8).strip();
+        if(process.waitFor()!=0)throw new IOException("git "+args[0]+" failed. See Git output above.");
+        return result;
+    }
+
     public static void main(String[] args) throws Exception {
         if(args.length==0) args=new String[]{"demo","--open"};
         if(args[0].equals("--help")) {System.out.println(HELP);return;}
@@ -66,6 +107,11 @@ public final class Main {
                 "Git",base,head,test?new Suite.Docker():null,mode);
             data=Json.encode(Map.of("version",1,"reviews",List.of(report)));
             if(!report.patch().isEmpty()) Files.writeString(out.resolve("candidate.patch"),report.patch());
+            if (o.containsKey("--open") && report.status().equals("repaired")
+                    && !report.patch().isBlank() && !java.awt.GraphicsEnvironment.isHeadless()) {
+                try { offerFix(repo, head.revision(), report.patch()); }
+                catch (Exception e) { System.err.println("Could not create fix branch: "+e.getMessage()); }
+            }
             metrics=metrics(report);
             Files.writeString(out.resolve("prscope.prom"),metrics);
             String markdown=summary(report);
