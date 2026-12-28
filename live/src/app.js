@@ -439,10 +439,12 @@ async function runReview(suggest=false){
   const labels=buttons.map(b=>b.id==='suggest'?'Suggest boundary checks':icon('play')+'Run review');
   let timeout;
   try {
-    const worker=currentJob=new Worker('worker.js');
+    const worker=currentJob=new Worker('worker.js?v=rank-v1');
     const result=await new Promise((resolve,reject)=>{
       worker.onmessage=async event=>{
         const features=event.data.features;
+        if(!suggest&&$('rankOnline').checked&&event.data.report?.attempts?.length&&event.data.report.engine!=='ranked')
+          return reject(Error('Online ranking was not applied. Refresh this tab and try again.'));
         if(!features)return resolve(event.data);
         try{
           const response=await fetch(PRSCOPE_URL+'/rest/v1/rpc/rank_repairs',{
