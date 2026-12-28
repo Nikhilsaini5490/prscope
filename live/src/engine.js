@@ -297,7 +297,7 @@ function patchText(file,source,edit){
   }
   return patch;
 }
-export function review({before,after,checks='',file='',title='',baseName='',headName=''}){
+export function review({before,after,rankFeatures=false,scores=null,checks='',file='',title='',baseName='',headName=''}){
   const start=performance.now();
   before=clean(before);after=clean(after);
   const tests=checksOf(checks);
@@ -321,6 +321,19 @@ export function review({before,after,checks='',file='',title='',baseName='',head
       status='passed';summary='Both versions met all supplied expectations.';
     }else{
       status='failed';summary='The proposed code failed one or more checks. No passing comparison fix was found.';
+      if(rankFeatures && changes.length){
+        const original=new Set(before.split('\n').map(s=>s.trim()));
+        const log=proposed.checks.filter(c=>!c.passed).map(c=>c.name).join(' ').toLowerCase();
+        const lines=after.split('\n');
+        return {features:changes.slice(0,64).map(c=>{
+          const line=lines[c.line-1]||'';
+          const start=b.s.lastIndexOf('\n',c.from-1)+1;
+          const fixed=line.slice(0,c.from-start)+c.replace+line.slice(c.to-start);
+          const overlap=(line.toLowerCase().match(/[a-z_][a-z_0-9]*/g)||[]).some(w=>log.includes(w));
+          return Number(original.has(fixed.trim()))+2*Number(original.has(line.trim()))+8*Number(overlap);
+        })};
+      }
+      if(scores)changes.splice(0,changes.length,...changes.slice(0,scores.length).map((c,i)=>({...c,score:scores[i]})).sort((a,b)=>b.score-a.score));
       for(const change of changes.slice(0,3)){
         const candidate=b.s.slice(0,change.from)+change.replace+b.s.slice(change.to);
         const unwrapped=b.offset?candidate.slice(b.prefix,-2):candidate;
@@ -338,7 +351,7 @@ export function review({before,after,checks='',file='',title='',baseName='',head
     }
   }
   return {patched,report:{title:title||'Review of '+file.split('/').at(-1),key:'',base:baseName||'original',head:headName||'proposed',status,
-    summary,runner:'Browser',engine:'rules',files:before===after?[]:[file],nodes,edges,findings,runs,attempts,patch,warnings,methods:b.methods.size,tokens:0,ms:Math.max(1,Math.round(performance.now()-start))}};
+    summary,runner:'Browser',engine:scores?'ranked':'rules',files:before===after?[]:[file],nodes,edges,findings,runs,attempts,patch,warnings,methods:b.methods.size,tokens:0,ms:Math.max(1,Math.round(performance.now()-start))}};
 }
 
 // Probe integer boundaries in both revisions. Original results are hypotheses,

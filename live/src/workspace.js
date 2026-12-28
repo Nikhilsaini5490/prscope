@@ -71,6 +71,37 @@ export async function workspace(root,latest,open){
   const uid=session.user.id;
   add('p','Your member ID is '+uid);
   button('Sign out',async()=>{await query(db.auth.signOut({scope:'local'}));await reload()});
+  const mfa=db.auth.mfa;
+  const factors=await query(mfa.listFactors());
+  const assurance=await query(mfa.getAuthenticatorAssuranceLevel());
+  function verifyFactor(id){
+    const input=add('input','');
+    input.placeholder='6-digit authenticator code';input.inputMode='numeric';
+    input.autocomplete='one-time-code';input.setAttribute('aria-label',input.placeholder);
+    button('Verify code',async()=>{
+      if(!/^\d{6}$/.test(input.value.trim()))throw Error('Enter six digits.');
+      await query(mfa.challengeAndVerify({factorId:id,code:input.value.trim()}));
+      await reload();
+    });
+  }
+  if(factors.totp.length && assurance.currentLevel!=='aal2'){
+    add('p','Verify your authenticator to open shared reviews.');
+    for(const f of factors.totp){add('p',f.friendly_name||'Authenticator');verifyFactor(f.id)}
+    return;
+  }
+  if(!factors.totp.length){
+    button('Set up two-factor login',async()=>{
+      for(const f of factors.all.filter(f=>f.factor_type==='totp'&&f.status==='unverified'&&f.friendly_name==='PRScope'))
+        await query(mfa.unenroll({factorId:f.id}));
+      const factor=await query(mfa.enroll({factorType:'totp',friendlyName:'PRScope'}));
+      root.replaceChildren(error);
+      add('h3','Scan with your authenticator app');
+      add('p','Keep access to this app. You will need it each time you sign in.');
+      const qr=add('img','');qr.alt='Authenticator enrollment QR';qr.src=factor.totp.qr_code;qr.width=200;
+      verifyFactor(factor.id);
+      button('Cancel setup',async()=>{await query(mfa.unenroll({factorId:factor.id}));await reload()});
+    });
+  }else add('p','Two-factor login verified.');
   add('p','Readers can see all your shared summaries. Only title, status and method counts are shared. Check the title before saving.');
   if(latest){
     const r=latest.report,title=add('input','');title.value=r.title;title.maxLength=240;title.setAttribute('aria-label','Shared title');
