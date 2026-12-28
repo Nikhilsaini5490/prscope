@@ -159,7 +159,7 @@ function show(idx){
   $('choice').textContent='Reviews';
   $('origin').textContent=live?'Browser evaluation · Verify with your project tests':imported?'Imported report · Results as supplied':'Recorded Java run · Comparison rules';
   document.title='PRScope · '+r.title;
-  const engine=r.engine==='rules'?'Comparison rules':r.engine==='ollama'?'Qwen · Ollama':r.engine==='vllm'?'Qwen · vLLM':'Analysis only';
+  const engine=r.engine==='ranked'?'ML repair ranking':r.engine==='rules'?'Comparison rules':r.engine==='ollama'?'Qwen · Ollama':r.engine==='vllm'?'Qwen · vLLM':'Analysis only';
   const timing=Number(r.ms)>=1000?(r.ms/1000).toFixed(2)+' s':Number(r.ms)+' ms';
   const results=r.runs.map((run,i)=>{
     const ok=run.checks.filter(c=>c.passed).length,total=run.checks.length,passed=ok===total&&total!==0;
@@ -360,6 +360,7 @@ function workbench(){
     <button id="suggest" type="button">Suggest boundary checks</button> <button class="ghost learn" id="format">Supported checks ${icon('book')}</button></div>
     <div class="testEditor"><textarea id="checks" aria-label="Expected results" placeholder="fee(500) = 0" rows="4" spellcheck="false" autocapitalize="off" maxlength="4000"></textarea><button id="clearChecks" aria-label="Clear behavior checks">Clear</button></div>
   </section>
+  <label><input type="checkbox" id="rankOnline"> Rank suggested fixes online · sends numeric features only when checks fail</label>
   <div class="bottomActions"><span class="pair">${icon('lock')}Pasted code stays in this tab.</span><button id="runBottom" class="dark">${icon('play')}Run review</button></div>`;
   $('github').onclick=githubImport;
   const history=document.createElement('button');history.textContent='History';history.onclick=dashboard;
@@ -440,10 +441,23 @@ async function runReview(suggest=false){
   try {
     const worker=currentJob=new Worker('worker.js');
     const result=await new Promise((resolve,reject)=>{
-      worker.onmessage=event=>resolve(event.data);
+      worker.onmessage=async event=>{
+        const features=event.data.features;
+        if(!features)return resolve(event.data);
+        try{
+          const response=await fetch(PRSCOPE_URL+'/rest/v1/rpc/rank_repairs',{
+            method:'POST',headers:{apikey:PRSCOPE_KEY,'Content-Type':'application/json'},
+            body:JSON.stringify({features}),signal:AbortSignal.timeout(4500),referrerPolicy:'no-referrer'
+          });
+          if(!response.ok)throw Error();
+          const scores=await response.json();
+          if(!Array.isArray(scores)||scores.length!==features.length||!scores.every(Number.isFinite))throw Error();
+          if(currentJob===worker)worker.postMessage({...pending,scores});
+        }catch{reject(Error('Online ranking unavailable. Uncheck online ranking to run locally.'))}
+      };
       worker.onerror=()=>reject(Error('Could not load the review engine. Refresh the page and try again.'));
       timeout=setTimeout(()=>reject(Error('The analysis took too long. Try a smaller change.')),9000);
-      worker.postMessage({...pending,suggest});
+      worker.postMessage({...pending,suggest,rankFeatures:!suggest&&$('rankOnline').checked});
     });
     if(worker!==currentJob||!err.isConnected)return;
     if(result.error)throw Error(result.error);
