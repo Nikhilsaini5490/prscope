@@ -268,10 +268,17 @@ function showScan(result){
     <p>${esc(coverage(result))}</p>
     <p>Static analysis of each file. Removed methods and changed comparisons appear first. Caller counts cover the same file only.</p>
     <button class="dark" id="saveScan">Download Markdown</button>
+    <button id="shareScan">Copy PR review link</button>
+    <p>Anyone with this link can scan the latest public revision. Local edits and checks stay here.</p>
     <section class="scanRows">${rows.map((r,i)=>`<article>
     <b>${esc(r.label)}</b><div>${esc(r.file)}</div>
     ${r.error?`<p>${esc(r.error)}</p>`:`<p>${r.changed.length} changed methods · ${r.callers} callers · ${r.report.findings.length} comparison changes</p>
     <button data-openfile="${i}">Inspect file</button>`}</article>`).join('')}</section>`);
+  $('shareScan').onclick=async()=>{
+    const link=location.origin+location.pathname+'?pr='+pr.repo+'/'+pr.number;
+    try{await navigator.clipboard.writeText(link);toast('Review link copied')}
+    catch{window.prompt('Copy this public review link',link)}
+  };
   $('saveScan').onclick=()=>download(markdown(result),'prscope-'+pr.number+'.md');
   for(const button of $('inside').querySelectorAll('[data-openfile]')){
     button.onclick=()=>{
@@ -285,11 +292,13 @@ function githubImport(){
     <label for="prURL">GitHub pull request URL</label>
     <input type="url" id="prURL" required spellcheck="false" autocomplete="off" placeholder="https://github.com/owner/repository/pull/123">
     <p>Scan up to 10 modified Java files or select one to inspect. Only the first 100 changes are listed. GitHub supplies both revisions.</p>
+    <button type="button" class="ghost" id="shippingPR">Scan shipping bug #1</button>
     <button type="button" class="ghost" id="tryPR">Use TypeTools #88</button>
     <div id="choices"></div><p class="import-error" id="ghError" role="alert" hidden></p>
     <button class="dark" id="loadGH">Find Java files</button></form>`);
   const form=$('githubForm'),button=$('loadGH'),error=$('ghError'),choices=$('choices'),field=$('prURL');
   let pr=null;
+  $('shippingPR').onclick=()=>{if(!button.disabled){dialog.close();openPublicReview('Nikhilsaini5490/prscope/1')}};
   $('tryPR').onclick=()=>{field.value='https://github.com/jhalterman/typetools/pull/88';field.oninput()};
   field.oninput=()=>{pr=null;choices.innerHTML='';button.textContent='Find Java files';error.hidden=true};
   form.onsubmit=async e=>{
@@ -480,3 +489,24 @@ function reportActions(r){
 }
 fetch('./reviews.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(valid(d))initial=d}).catch(()=>{});
 workbench();
+
+async function openPublicReview(key){
+  const match=/^([a-z0-9-]+)\/([a-z0-9_.-]+)\/([1-9]\d{0,8})$/i.exec(key);
+  if(!match){githubImport();return}
+  const url='https://github.com/'+match[1]+'/'+match[2]+'/pull/'+match[3];
+  modal('Review public pull request','<p id="scanStatus" role="status">Finding Java files on GitHub…</p>');
+  const status=$('scanStatus'),active=()=>dialog.open&&status.isConnected;
+  try{
+    const pr=await listChanges(url);
+    if(!active())return;
+    const result=await scan(pr,(n,name)=>{status.textContent='Analyzing '+n+' of '+Math.min(limit,pr.choices.length)+' · '+name},active);
+    if(!active()||!result)return;
+    lastScan=result;dialog.close();workbench();showScan(result);
+  }catch(e){
+    if(!active())return;
+    dialog.close();githubImport();$('prURL').value=url;
+    $('ghError').hidden=false;$('ghError').textContent=e.message;
+  }
+}
+const sharedPR=new URLSearchParams(location.search).get('pr');
+if(sharedPR)openPublicReview(sharedPR);
