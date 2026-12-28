@@ -79,12 +79,13 @@ final class Review {
                     } else {
                         status="failed"; summary="A check failed on the pull request. No passing patch was found.";
                         String feedback=current.errors();
+                        if(mode.equals("ranked")) RepairRanker.sort(repairs.candidates,base.files(),feedback);
                         for(int n=1;n<=3 && !mode.equals("none");n++) {
                             Edit edit;
                             try { edit=repairs.next(feedback); }
                             catch(Exception e) {warnings.add("Repair provider unavailable: "+e.getClass().getSimpleName()); break;}
                             if(edit==null || attempts.contains(edit)) {
-                                if(mode.equals("rules")) break;
+                                if(mode.equals("rules") || mode.equals("ranked")) break;
                                 feedback+="\nInvalid or duplicate edit. Try a different line or operator.";
                                 continue;
                             }

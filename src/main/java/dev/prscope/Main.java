@@ -14,7 +14,7 @@ public final class Main {
         java Build.java sample
         java Build.java export
         java Build.java review --repo PATH --base REF [--head HEAD] [--scope MODULE]
-                               [--test] [--repair rules|ollama|vllm] [--serve] [--gate]
+                               [--test] [--repair rules|ranked|ollama|vllm] [--serve] [--gate]
         java Build.java test
         With a built JAR use java -jar build/prscope.jar instead of java Build.java.
         """;
@@ -99,7 +99,7 @@ public final class Main {
             var head=Snapshot.read(repo,o.getOrDefault("--head","HEAD"),scope);
             if(base.files().isEmpty() && head.files().isEmpty()) throw new IllegalArgumentException("No Java sources found. Check --scope and src/main/java.");
             String mode=o.getOrDefault("--repair","none");
-            if(!Set.of("none","rules","ollama","vllm").contains(mode)) throw new IllegalArgumentException("Use rules, ollama or vllm");
+            if(!Set.of("none","rules","ranked","ollama","vllm").contains(mode)) throw new IllegalArgumentException("Use rules, ranked, ollama or vllm");
             boolean test=o.containsKey("--test")||!mode.equals("none");
             for (String f:List.of("candidate.patch","summary.md","review.json","prscope.prom"))
                 Files.deleteIfExists(out.resolve(f));
