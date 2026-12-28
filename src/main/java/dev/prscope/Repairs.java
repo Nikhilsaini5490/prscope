@@ -39,7 +39,7 @@ final class Repairs {
         context=text.toString();
     }
     Edit next(String failure) throws Exception {
-        if(mode.equals("rules")) return attempts<candidates.size()?candidates.get(attempts++):null;
+        if(mode.equals("rules") || mode.equals("ranked")) return attempts<candidates.size()?candidates.get(attempts++):null;
         boolean chat=mode.equals("vllm");
         if((!mode.equals("ollama") && !chat) || method==null) return null;
         attempts++;
